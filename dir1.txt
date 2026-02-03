@@ -1,0 +1,76 @@
+CREATE TABLE brands (
+    brand_id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    country TEXT NOT NULL
+);
+
+CREATE INDEX idx_brand_name ON brands(name);
+
+CREATE TYPE DRIVETRAIN_ENUM AS ENUM ('awd', 'rwd', 'fwd');
+
+CREATE TABLE models (
+    model_id SERIAL PRIMARY KEY,
+    brand_id INT NOT NULL REFERENCES brands(brand_id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    engine_volume_ml INT NOT NULL CHECK (engine_volume_ml > 0),
+    drivetrain DRIVETRAIN_ENUM NOT NULL
+);
+
+CREATE INDEX idx_model_name ON models(name);
+
+CREATE TABLE cars (
+    car_id SERIAL PRIMARY KEY,
+    model_id INT NOT NULL REFERENCES models(model_id) ON DELETE CASCADE,
+    vin TEXT UNIQUE NOT NULL,
+    is_sold BOOLEAN DEFAULT FALSE
+);
+
+CREATE INDEX idx_car_is_sold ON cars(is_sold);
+
+CREATE TABLE managers (
+    manager_id SERIAL PRIMARY KEY,
+    last_name TEXT NOT NULL,
+    first_name TEXT NOT NULL,
+    phone TEXT NOT NULL UNIQUE
+);
+
+CREATE TYPE PAYMENT_ENUM AS ENUM ('credit', 'cash', 'card');
+
+CREATE TABLE sales (
+    sale_id SERIAL PRIMARY KEY,
+    car_id INT UNIQUE NOT NULL REFERENCES cars(car_id),
+    manager_id INT NOT NULL REFERENCES managers(manager_id) ON DELETE RESTRICT,
+    sale_date DATE NOT NULL DEFAULT CURRENT_DATE CHECK (sale_date <= CURRENT_DATE),
+    sale_price DECIMAL NOT NULL CHECK (sale_price > 0),
+    payment_type PAYMENT_ENUM NOT NULL
+);
+
+
+1. Сколько продали полноприводных мазд за всё время
+SELECT COUNT(s.sale_id) AS total_sold
+FROM sales s
+JOIN cars c ON s.car_id = c.car_id
+JOIN models m ON c.model_id = m.model_id
+JOIN brands b ON m.brand_id = b.brand_id
+WHERE b.name = 'MAZDA' 
+    AND m.drivetrain = 'awd';
+
+2. На какую сумму продали автомобилей с объемом двигателя от 1.5 литра
+
+SELECT COALESCE(SUM(s.sale_price), 0) AS total_sales_amount
+FROM sales s
+JOIN cars c ON s.car_id = c.car_id
+JOIN models m ON c.model_id = m.model_id
+WHERE m.engine_volume_ml >= 1500;
+
+Продажа 
+BEGIN;
+
+SELECT car_id, is_sold FROM cars WHERE car_id = $1 FOR UPDATE;
+
+UPDATE cars SET is_sold = TRUE WHERE car_id = $1;
+
+INSERT INTO sales (car_id, manager_id, sale_date, sale_price, payment_type)
+VALUES ($1, $2, CURRENT_DATE, $3, $4);
+
+COMMIT;

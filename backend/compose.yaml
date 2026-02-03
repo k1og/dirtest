@@ -1,0 +1,7 @@
+﻿services:
+  dta1:
+    image: dta1
+    build:
+      context: .
+      dockerfile: dta1/Dockerfile
+
