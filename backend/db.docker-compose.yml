@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: clothing-store-db
+    environment:
+      POSTGRES_DB: clothingstore
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data
+
+  pgweb:
+    image: sosedoff/pgweb
+    restart: always
+    ports: 
+      - 5433:8081
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/clothingstore?sslmode=disable
+    depends_on: 
+      - db
+
